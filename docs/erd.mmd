@@ -1,0 +1,82 @@
+erDiagram
+  users ||--o{ bookings : "makes (user_id)"
+  users ||--o{ bookings : "drives (driver_id)"
+  cars ||--o{ bookings : "is booked in"
+  bookings ||--o{ payments : "has"
+  users ||--o{ payments : "confirms"
+  cars ||--o{ gps_positions : "reports"
+  bookings ||--o| ratings : "receives"
+  users ||--o{ ratings : "writes"
+  users ||--o{ notifications : "receives"
+  bookings ||--o{ notifications : "triggers"
+  notifications ||--o{ dead_letters : "fails into"
+  users ||--o{ audit_logs : "performs"
+  users { int id PK
+    text full_name
+    text email UK
+    text phone
+    text password_hash
+    text role
+    text created_at }
+  cars { int id PK
+    text name
+    text plate_no UK
+    text type
+    int seats
+    int rate_self_drive
+    int rate_with_driver
+    text status }
+  bookings { int id PK
+    int user_id FK
+    int car_id FK
+    int driver_id FK
+    text start_date
+    text end_date
+    text rental_type
+    text pickup_place
+    text id_doc_path
+    int total_amount
+    int deposit_amount
+    text status
+    int late_alert_sent }
+  payments { int id PK
+    int booking_id FK
+    text method
+    int amount
+    text reference_no
+    text receipt_path
+    text status
+    int confirmed_by FK
+    text confirmed_at }
+  gps_positions { int id PK
+    int car_id FK
+    real latitude
+    real longitude
+    real speed
+    text recorded_at }
+  ratings { int id PK
+    int booking_id FK
+    int user_id FK
+    int stars
+    text comment }
+  notifications { int id PK
+    int user_id FK
+    int booking_id FK
+    text event_type
+    text recipient
+    text message
+    text status
+    int attempts }
+  dead_letters { int id PK
+    int notification_id FK
+    text routing_key
+    text payload
+    text error
+    int retry_count
+    text status }
+  audit_logs { int id PK
+    int user_id FK
+    text action
+    text entity
+    int entity_id
+    text detail }

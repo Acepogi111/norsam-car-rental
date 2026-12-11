@@ -1,0 +1,184 @@
+:root{--teal:#0b3d4d;--teal2:#0e7c86;--mint:#e3efee;--bg:#eaf3f2;--amber:#f0a800;--ink:#10303a;--mute:#5b7580;--line:#d4e2e2;--ok:#2e8b57;--bad:#d64545;--card:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+/* RESPONSIVE: full-screen on phones, centred content on tablets, sidebar layout on desktop (see media queries at the bottom) */
+#app{width:100%;height:100vh;height:100dvh;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden}
+header.top{background:var(--teal);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+header.top h1{font-size:19px;margin:0;line-height:1.2}
+header.top small{display:block;opacity:.75;font-size:12px;margin-top:2px}
+header.top .grow{flex:1;min-width:0}
+header.top button.back{background:none;border:0;color:#fff;font-size:26px;padding:0 4px;cursor:pointer;line-height:1}
+.pill{background:var(--amber);color:#3a2a00;font-weight:700;font-size:11px;padding:4px 10px;border-radius:99px}
+main{flex:1;min-height:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
+nav.bottom{display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);flex-shrink:0}
+nav.bottom a{flex:1;text-align:center;padding:9px 0 7px;font-size:11px;color:var(--mute);text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav.bottom a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+nav.bottom a.on{color:var(--teal2);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.card.click{cursor:pointer}
+.card.alert{border-color:var(--bad)}
+.row{display:flex;gap:10px;align-items:center}.between{justify-content:space-between}
+.col{display:flex;flex-direction:column;gap:8px}
+.grow{flex:1;min-width:0}
+h2{font-size:16px;margin:4px 0 0}h3{font-size:14px;margin:0}
+.mute{color:var(--mute);font-size:12.5px}.big{font-size:22px;font-weight:800}
+.money{color:var(--teal2);font-weight:700;font-size:13px}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--mute)}
+/* font-size 16px stops iPhones from zooming in when a field is tapped */
+input[type=text],input[type=email],input[type=tel],input[type=password],input[type=date],input[type=number],select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:44px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--teal2);outline-offset:0}
+/* password field with show/hide eye button */
+.pw{position:relative;display:block}
+.pw input{padding-right:48px}
+.pw .eye{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;background:none;border:0;border-radius:8px;color:var(--mute);cursor:pointer}
+.pw .eye:hover{color:var(--teal2);background:var(--mint)}
+.pw .eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+input[type=password]::-ms-reveal,input[type=password]::-ms-clear{display:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px;min-height:48px;background:var(--amber);color:#2b2000;cursor:pointer;width:100%}
+.btn.sec{background:var(--mint);color:var(--teal)}.btn.bad{background:#fde7e7;color:var(--bad)}.btn.ok{background:var(--ok);color:#fff}
+.btn.sm{min-height:38px;padding:8px 12px;font-size:13px;width:auto}
+.btn:disabled{opacity:.55}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.chip{border:0;background:var(--mint);color:var(--teal);padding:8px 14px;border-radius:99px;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+.chip.on{background:var(--teal2);color:#fff}
+.badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--mint);color:var(--teal);white-space:nowrap}
+.b-ok,.b-approved,.b-paid,.b-completed,.b-sent{background:#dff3e6;color:var(--ok)}
+.b-bad,.b-rejected,.b-cancelled,.b-late,.b-off_area,.b-failed,.b-dead{background:#fde7e7;color:var(--bad)}
+.b-pending,.b-active,.b-queued{background:#fff1cf;color:#8a6200}
+.car{display:flex;gap:10px;align-items:center}
+.car svg{width:92px;height:56px;flex-shrink:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg label{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:11px;display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);cursor:pointer}
+.seg input{accent-color:var(--teal2)}
+.seg label:has(input:checked){border-color:var(--teal2);background:#f1fafa}
+.pay{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:11px;cursor:pointer}
+.pay:has(input:checked){border-color:var(--teal2)}
+.pay>b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--mint);color:var(--teal)}
+.upload{border:1.5px dashed var(--teal2);border-radius:12px;color:var(--teal2);font-weight:600;text-align:center;padding:16px 10px;cursor:pointer;display:block;font-size:13.5px}
+.upload img{max-height:90px;border-radius:8px;display:block;margin:0 auto 6px}
+.total{background:var(--mint);border-radius:12px;padding:12px}
+.steps{display:flex;gap:4px}.steps i{flex:1;height:5px;border-radius:9px;background:var(--line)}.steps i.on{background:var(--teal2)}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat .card b{font-size:22px;display:block}
+.hero{background:linear-gradient(135deg,var(--teal),#115e6b);color:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.hero svg{width:100%;max-height:110px}
+.bar{height:10px;border-radius:6px;background:var(--teal2)}
+.map{width:100%;border-radius:14px;background:#dfeceb;border:1px solid var(--line)}
+.note{font-size:12.5px;color:var(--mute);background:#fff;border:1px dashed var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere}
+.err{color:var(--bad);font-size:13px;min-height:18px}
+.center{display:flex;flex-direction:column;justify-content:center;flex:1;gap:12px;padding:calc(env(safe-area-inset-top) + 22px) 22px 22px;background:var(--teal);color:#fff;overflow-y:auto}
+.center .card{color:var(--ink)}
+.center h1{margin:0;font-size:26px}
+/* NorSam logo above the title on the login / register screen */
+.center>div:first-child::before{content:"";display:block;height:110px;margin-bottom:14px;background:url(/static/logo_hero.png) left center/contain no-repeat}
+.link{background:none;border:0;color:var(--teal2);font:inherit;font-weight:700;cursor:pointer;padding:4px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:#10303a;color:#fff;padding:11px 16px;border-radius:12px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;max-width:min(340px,calc(100vw - 32px));z-index:9;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}#toast.bad{background:var(--bad)}
+#modal{position:fixed;inset:0;background:#000b;z-index:8;display:grid;place-items:center;padding:20px}
+#modal[hidden]{display:none}#modal img{max-width:100%;max-height:80dvh;border-radius:12px;background:#fff}
+.skeleton{height:80px;border-radius:14px;background:linear-gradient(90deg,#dfeceb,#f1f7f6,#dfeceb);background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+
+header.top button.out{background:#ffffff22;color:#fff;border:0;border-radius:99px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+img.photo{width:92px;height:62px;object-fit:cover;border-radius:10px;background:#fff;flex-shrink:0}
+.card.solo>img.photo{width:100%;height:190px;object-fit:contain}
+.hero .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.hero .tiles img{width:100%;height:70px;object-fit:cover;background:#fff;border-radius:10px}.herobanner{width:100%;height:140px;object-fit:cover;border-radius:12px;margin-top:8px}
+.herocar{margin-top:6px}.herocar svg{width:100%;max-height:170px;filter:drop-shadow(0 8px 10px #0006)}
+.herologo{margin-top:2px;display:grid;place-items:center}.herologo img{width:100%;height:auto;max-height:280px;object-fit:contain}
+
+/* ================= RESPONSIVE ================= */
+
+/* Very small phones */
+@media (max-width:360px){
+  main{padding:10px}
+  .center{padding-left:16px;padding-right:16px}
+  .two,.seg{gap:6px}
+}
+
+/* Tablets: keep the phone layout but centre the content so it doesn't stretch */
+@media (min-width:600px){
+  main{padding-left:max(20px,calc((100% - 680px)/2));padding-right:max(20px,calc((100% - 680px)/2))}
+  header.top{padding-left:max(20px,calc((100% - 680px)/2));padding-right:max(20px,calc((100% - 680px)/2))}
+  .center{align-items:center}
+  .center>*{width:100%;max-width:440px}
+  .card.solo>img.photo{height:260px}
+}
+
+/* Desktop: sidebar navigation, wide content area, two-column login */
+@media (min-width:900px){
+  #app{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+
+  /* bottom nav becomes a left sidebar */
+  nav.bottom{grid-column:1;grid-row:1/3;flex-direction:column;width:230px;border-top:0;border-right:1px solid var(--line);padding:22px 14px;gap:4px}
+  nav.bottom::before{content:"NorSam";font-size:22px;font-weight:800;color:var(--teal);padding:0 12px 20px}
+  nav.bottom a{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:12px;padding:11px 12px;font-size:14.5px;border-radius:10px;text-align:left}
+  nav.bottom a:hover{background:var(--bg);color:var(--teal)}
+  nav.bottom a.on{background:var(--mint)}
+
+  header.top{grid-column:2;grid-row:1;padding:20px max(32px,calc((100% - 1120px)/2))}
+  header.top h1{font-size:22px}
+  header.top small{font-size:13px}
+
+  /* content: lists of cars / bookings flow into columns, everything else stays full width */
+  main{grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:14px;padding:28px max(32px,calc((100% - 1120px)/2)) 48px}
+  main>*{grid-column:1/-1;min-width:0}
+  main>.card.click,main>.skeleton{grid-column:auto}
+  main>form,main>.card:has(form){max-width:760px}
+
+  /* home hero: text on the left, logo on the right */
+  .hero{display:grid;grid-template-columns:1fr 40%;grid-template-rows:auto auto;column-gap:28px;row-gap:6px;padding:24px 28px}
+  .hero>b{align-self:end;font-size:26px!important}
+  .hero>span{align-self:start;font-size:14.5px!important}
+  .hero>.herologo,.hero>.herocar,.hero>.tiles,.hero>.herobanner{grid-column:2;grid-row:1/3;margin:0}
+
+  .stat{grid-template-columns:repeat(4,1fr)}
+  .card.solo>img.photo{height:320px}
+  .map{max-height:60vh}
+  #toast{bottom:28px}
+
+  /* login / register: brand on the left, form on the right */
+  #app>.center{grid-column:1/-1;grid-row:1/-1;display:grid;grid-template-columns:minmax(0,520px) minmax(360px,420px);grid-template-rows:auto auto;justify-content:center;align-content:center;column-gap:80px;row-gap:16px;padding:48px;background:radial-gradient(circle at 15% 25%,#115e6b 0,transparent 55%),var(--teal)}
+  .center>*{max-width:none}
+  .center>div:first-child{grid-column:1;grid-row:1/3;align-self:center}
+  .center>div:first-child::before{height:260px;margin-bottom:24px}
+  .center>div:first-child p{font-size:17px}
+  .center>.card,.center>.note{grid-column:2}
+  .center>.card{padding:26px 24px;border:0;box-shadow:0 20px 50px #0005}
+  .center h1{font-size:42px}
+}
+
+/* Wide desktop: three columns of cards */
+@media (min-width:1300px){
+  main{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+
+/* ================= LOGIN PAGE EFFECTS ================= */
+/* road along the bottom with a NorSam car driving across */
+#app>.center{position:relative;padding-bottom:140px}
+#app>.center>*{position:relative;z-index:1}
+#app>.center::before{content:"";position:absolute;left:0;right:0;bottom:0;height:48px;z-index:0;pointer-events:none;
+  background:repeating-linear-gradient(90deg,#ffffffaa 0 36px,transparent 36px 72px) 0 50%/72px 3px repeat-x,linear-gradient(#0a3542,#06222c);
+  border-top:3px solid #f0a80055;animation:lanes 1.2s linear infinite}
+#app>.center::after{content:"";position:absolute;left:0;bottom:22px;width:210px;height:70px;z-index:0;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20240%2080'%3E%20%3Cpolygon%20points='192,40%20240,28%20240,60%20192,48'%20fill='%23ffe08a'%20opacity='.35'/%3E%20%3Cellipse%20cx='105'%20cy='74'%20rx='92'%20ry='4'%20fill='%23000'%20opacity='.35'/%3E%20%3Cpath%20d='M10%2062V46q0-7%209-8l32-4%2021-18q5-4%2012-4h46q8%200%2014%206l18%2016%2022%204q8%202%208%2010v10z'%20fill='%230e7c86'%20stroke='%230a5560'%20stroke-width='2'/%3E%20%3Cpath%20d='M79%2019h18v15H63zM103%2019h25q6%200%2010%204l11%2011h-46z'%20fill='%23bfe6ea'/%3E%20%3Crect%20x='10'%20y='49'%20width='182'%20height='4'%20fill='%23f0a800'/%3E%20%3Ctext%20x='112'%20y='46'%20font-size='8'%20font-weight='700'%20font-family='Arial,sans-serif'%20fill='%23fff'%3ENORSAM%3C/text%3E%20%3Ccircle%20cx='188'%20cy='44'%20r='3.5'%20fill='%23ffe08a'/%3E%3Crect%20x='10'%20y='42'%20width='4'%20height='5'%20fill='%23d64545'/%3E%20%3Cg%20transform='translate(52%2062)'%3E%3Ccircle%20r='12'%20fill='%231b2a30'/%3E%3Ccircle%20r='6'%20fill='%23cfd8dc'/%3E%3Cpath%20d='M-6%200h12M0-6v12'%20stroke='%231b2a30'%20stroke-width='2'%3E%3CanimateTransform%20attributeName='transform'%20type='rotate'%20from='0'%20to='360'%20dur='.45s'%20repeatCount='indefinite'/%3E%3C/path%3E%3C/g%3E%20%3Cg%20transform='translate(160%2062)'%3E%3Ccircle%20r='12'%20fill='%231b2a30'/%3E%3Ccircle%20r='6'%20fill='%23cfd8dc'/%3E%3Cpath%20d='M-6%200h12M0-6v12'%20stroke='%231b2a30'%20stroke-width='2'%3E%3CanimateTransform%20attributeName='transform'%20type='rotate'%20from='0'%20to='360'%20dur='.45s'%20repeatCount='indefinite'/%3E%3C/path%3E%3C/g%3E%20%3C/svg%3E") center/contain no-repeat;
+  animation:drive 9s linear infinite,bump .35s ease-in-out infinite alternate}
+@keyframes drive{0%{translate:-240px 0}70%,100%{translate:calc(100vw + 40px) 0}}
+@keyframes bump{to{transform:translateY(-1.5px)}}
+@keyframes lanes{to{background-position:-72px 50%,0 0}}
+
+/* logo floats gently, form card slides in */
+#app>.center>div:first-child::before{animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+#app>.center>.card{animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+#app>.center>div:first-child{animation:rise .6s .1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+#app>.center .btn{transition:transform .15s,box-shadow .15s,background .15s}
+#app>.center .btn:hover{transform:translateY(-2px);box-shadow:0 8px 20px #f0a80055}
+#app>.center .btn:active{transform:translateY(0)}
+
+@media (min-width:900px){#app>.center{padding-bottom:150px}#app>.center::after{width:260px;height:87px;bottom:20px}}
+/* people who turn off animations in their device settings get a still page */
+@media (prefers-reduced-motion:reduce){#app>.center::before,#app>.center::after,#app>.center *,#app>.center>div:first-child::before{animation:none!important}#app>.center::after{translate:24px 0}}
