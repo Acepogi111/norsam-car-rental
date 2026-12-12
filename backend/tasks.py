@@ -10,7 +10,7 @@ log = logging.getLogger("norsam.tasks")
 
 def make_handler(cfg):
     def handle(body):
-        conn = dbm.connect(cfg["DB_PATH"])
+        conn = dbm.connect(cfg)
         try:
             conn.execute("UPDATE notifications SET attempts=attempts+1 WHERE id=?", (body["notification_id"],))
             send_sms(cfg, {"to": body["to"], "message": body["message"]})
@@ -22,7 +22,7 @@ def make_handler(cfg):
 
 def make_dead_handler(cfg):
     def dead(routing_key, body, error, retries):
-        conn = dbm.connect(cfg["DB_PATH"])
+        conn = dbm.connect(cfg)
         try:
             conn.execute("UPDATE notifications SET status='failed' WHERE id=?", (body.get("notification_id"),))
             conn.execute("INSERT INTO dead_letters(notification_id,routing_key,payload,error,retry_count) VALUES (?,?,?,?,?)",

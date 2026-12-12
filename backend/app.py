@@ -1,4 +1,5 @@
 import base64
+import io
 import datetime as dt
 import logging
 import os
@@ -75,12 +76,19 @@ def parse_date(s, label):
 
 
 def save_image(app, data_url, prefix):
+    """Validate an uploaded photo. MySQL mode keeps it IN the database (cloud disks such as Render's are ephemeral);
+    SQLite mode keeps it as a private file and returns the file name."""
     m = re.match(r"^data:image/(png|jpeg|jpg|webp);base64,(.+)$", data_url or "", re.S)
     if not m:
         raise ApiError(400, "VALIDATION", "Please upload a valid photo (PNG, JPG or WEBP).")
-    raw = base64.b64decode(m.group(2), validate=False)
+    try:
+        raw = base64.b64decode(m.group(2), validate=False)
+    except Exception:
+        raise ApiError(400, "VALIDATION", "That photo could not be read.")
     if len(raw) > app.config["MAX_UPLOAD_BYTES"]:
         raise ApiError(413, "TOO_LARGE", "Photo is too large (max 3 MB).")
+    if app.config.get("DB_ENGINE") == "mysql":
+        return data_url
     name = f"{prefix}_{uuid.uuid4().hex}.{m.group(1).replace('jpeg', 'jpg')}"
     with open(os.path.join(app.config["UPLOAD_DIR"], name), "wb") as f:
         f.write(raw)
@@ -307,10 +315,12 @@ def register_routes(app):
         row = booking_request_to_row(d, car, g.uid, (e - s).days + 1, id_path, cfg["DEPOSIT"])
         db.execute("BEGIN IMMEDIATE")  # lock so two users cannot take the same dates
         try:
+            dbm.lock_car(db, car["id"])
             if overlap(db, car["id"], d["start_date"], d["end_date"]):
                 db.execute("ROLLBACK")
                 raise ApiError(409, "DOUBLE_BOOKING", "Sorry, those dates were just taken. Please choose other dates.")
-            bid = db.execute("INSERT INTO bookings(user_id,car_id,start_date,end_date,rental_type,pickup_place,id_doc_path,total_amount,deposit_amount) VALUES (:user_id,:car_id,:start_date,:end_date,:rental_type,:pickup_place,:id_doc_path,:total_amount,:deposit_amount)", row).lastrowid
+            cols = ("user_id", "car_id", "start_date", "end_date", "rental_type", "pickup_place", "id_doc_path", "total_amount", "deposit_amount")
+            bid = db.execute(f"INSERT INTO bookings({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", tuple(row[c] for c in cols)).lastrowid
             dbm.audit(db, g.uid, "create", "booking", bid)
             db.execute("COMMIT")
         except ApiError:
@@ -453,7 +463,13 @@ def register_routes(app):
         path = b["id_doc_path"] if kind == "id" else b["receipt_path"] if kind == "receipt" else None
         if not path:
             raise ApiError(404, "NOT_FOUND", "No file uploaded.")
-        return send_file(os.path.join(cfg["UPLOAD_DIR"], os.path.basename(path)))
+        if path.startswith("data:image/"):  # photo stored in the database
+            head, b64 = path.split(",", 1)
+            return send_file(io.BytesIO(base64.b64decode(b64)), mimetype=head[5:].split(";")[0])
+        full = os.path.join(cfg["UPLOAD_DIR"], os.path.basename(path))
+        if not os.path.exists(full):
+            raise ApiError(404, "NOT_FOUND", "The uploaded file is no longer available.")
+        return send_file(full)
 
     # ----- ratings -----
     @app.post("/api/ratings")
