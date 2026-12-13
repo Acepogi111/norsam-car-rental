@@ -5,6 +5,11 @@ import logging
 import os
 import re
 import uuid
+import os
+import secrets
+import smtplib
+from datetime import datetime, timedelta
+from email.mime.text import MIMEText
 
 from flask import Flask, g, jsonify, request, send_file, send_from_directory
 
@@ -197,6 +202,69 @@ def register_routes(app):
             raise ApiError(401, "BAD_CREDENTIALS", "Wrong email or password.")
         log.info("Login ok user=%s role=%s", u["email"], u["role"])
         return {"token": make_token(u), "user": user_dto(u)}
+
+    @app.post("/api/forgot-password")
+    @app.post("/api/forgot-password")
+    def forgot_password():
+        d = body()
+        need(d, "email")
+        email = d["email"].strip().lower()
+        db = dbm.get_db()
+        u = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+        # Always say success, even if email doesn't exist
+        # So attacker can't guess which emails are registered
+        if u:
+            token = secrets.token_urlsafe(32)
+            expires = (datetime.now() + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
+            # Table already exists in TiDB + local MySQL - do NOT create it here
+            # Old code used SQLite AUTOINCREMENT syntax which crashes MySQL/TiDB
+            db.execute(
+                "INSERT INTO password_resets(email, token, expires_at) VALUES (?,?,?)",
+                (email, token, expires),
+            )
+            db.commit()
+            # Send real Gmail - same env you use for late alerts
+            try:
+                # Frontend route is #/reset/<token>, NOT reset.html?token=
+                reset_link = f"{request.host_url.rstrip('/')}/#/reset/{token}"
+                msg = MIMEText(f"Click this link to reset your NORSAM password (valid for 15 minutes):\n\n{reset_link}\n\nIf you didn't request this, ignore this email.")
+                msg["Subject"] = "NORSAM: Reset Your Password"
+                msg["From"] = os.environ.get("EMAIL_SENDER")
+                msg["To"] = email
+                with smtplib.SMTP("smtp.gmail.com", 587) as s:
+                    s.starttls()
+                    s.login(os.environ.get("EMAIL_SENDER"), os.environ.get("EMAIL_APP_PASSWORD"))
+                    s.send_message(msg)
+                log.info("Password reset email sent to %s", email)
+            except Exception as e:
+                log.warning("Reset email failed for %s: %s", email, e)
+        return {"message": "If this email is registered, a reset link was sent."}
+
+    @app.post("/api/reset-password")
+    def reset_password():
+        d = body()
+        need(d, "token", "password")
+        db = dbm.get_db()
+        row = db.execute(
+            "SELECT * FROM password_resets WHERE token=? AND used=0",
+            (d["token"],),
+        ).fetchone()
+        if not row:
+            raise ApiError(400, "INVALID_TOKEN", "Invalid or already used link.")
+        # Check expiry in Python so it works on both MySQL and SQLite
+        try:
+            exp = datetime.strptime(str(row["expires_at"]), "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            exp = datetime.fromisoformat(str(row["expires_at"]))
+        if datetime.now() > exp:
+            raise ApiError(400, "EXPIRED_TOKEN", "Link expired. Request a new one.")
+        db.execute(
+            "UPDATE users SET password_hash=? WHERE email=?",
+            (hash_password(d["password"]), row["email"]),
+        )
+        db.execute("UPDATE password_resets SET used=1 WHERE token=?", (d["token"],))
+        db.commit()
+        return {"message": "Password reset successful. You can now login."}
 
     @app.get("/api/me")
     @require_auth()
