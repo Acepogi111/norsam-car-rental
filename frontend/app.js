@@ -1,4 +1,4 @@
-/* NorSam Car Rental – mobile single-page app (vanilla JS, talks to the REST API) */
+/*  – mobile single-page app (vanilla JS, talks to the REST API) */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const peso = n => '₱' + Number(n || 0).toLocaleString();
@@ -49,7 +49,7 @@ function heroCarDrawn() {  // side-view car with the NorSam logo on the door (fr
   return `<div class="herocar">${svg}</div>`;
 }
 function heroCar() {  // the NorSam logo replaces the car; the drawn car is only a fallback if logo.png is missing
-  return `<div class="herologo"><img src="/static/logo_hero.png" alt="NorSam Car Rental" onerror="this.parentElement.outerHTML=heroCarDrawn()"></div>`;
+  return `<div class="herologo"><img src="/static/logo_hero.png" alt="" onerror="this.parentElement.outerHTML=heroCarDrawn()"></div>`;
 }
 function applyLogo() {
   const im = new Image();
@@ -97,7 +97,7 @@ const EYE = {  // show/hide password icons
 };
 function authScreen(mode) {
   const reg = mode === 'register';
-  $('#app').innerHTML = `<div class="center"><div><h1>NorSam Car Rental</h1><p style="opacity:.8;margin:6px 0 0">Catarman, Northern Samar · Book a car in minutes</p></div>
+  $('#app').innerHTML = `<div class="center"><div><p style="opacity:.8;margin:6px 0 0"></p></div>
   <div class="card col"><form data-form="${mode}" class="col" novalidate>
    ${reg ? '<label class="f">Full name<input type="text" id="full_name" autocomplete="name" required></label>' : ''}
    <label class="f">Email<input type="email" id="email" autocomplete="email" inputmode="email" required></label>
@@ -112,7 +112,7 @@ function authScreen(mode) {
 
 /* ---------- screens: forgot / reset password (ADDED ONLY) ---------- */
 function forgotScreen() {
-  $('#app').innerHTML = `<div class="center"><div><h1>NorSam Car Rental</h1><p style="opacity:.8;margin:6px 0 0">Catarman, Northern Samar \u00b7 Book a car in minutes</p></div>
+  $('#app').innerHTML = `<div class="center"><div></div>
   <div class="card col"><form data-form="forgot" class="col" novalidate>
    <label class="f">Email<input type="email" id="email" autocomplete="email" inputmode="email" required></label>
    <div class="err" id="err"></div><button class="btn" type="submit">Send reset link</button></form>
@@ -120,7 +120,7 @@ function forgotScreen() {
   </div>`;
 }
 function resetScreen(token) {
-  $('#app').innerHTML = `<div class="center"><div><h1>NorSam Car Rental</h1><p style="opacity:.8;margin:6px 0 0">Catarman, Northern Samar \u00b7 Book a car in minutes</p></div>
+  $('#app').innerHTML = `<div class="center"><div></div>
   <div class="card col"><form data-form="reset" data-token="${esc(token)}" class="col" novalidate>
    <label class="f">New password<span class="pw"><input type="password" id="password" autocomplete="new-password" required><button type="button" class="eye" data-act="eye" aria-label="Show password" aria-pressed="false">${EYE.show}</button></span><span>At least 8 characters, letters and numbers.</span></label>
    <label class="f">Confirm new password<span class="pw"><input type="password" id="confirm" autocomplete="new-password" required><button type="button" class="eye" data-act="eye" aria-label="Show password" aria-pressed="false">${EYE.show}</button></span></label>
@@ -131,10 +131,10 @@ function resetScreen(token) {
 
 /* ---------- screens: customer ---------- */
 async function homeScreen() {
-  shell({ title: 'NorSam Car Rental', sub: 'Hi, ' + S.user.full_name.split(' ')[0], html: loading() });
+  shell({ title: '', sub: 'Hi, ' + S.user.full_name.split(' ')[0], html: loading() });
   const cars = await api(`/cars?start=${S.range.start}&end=${S.range.end}`);
   shell({
-    title: 'NorSam Car Rental', sub: 'Hi, ' + S.user.full_name.split(' ')[0], html: `
+    title: '', sub: 'Hi, ' + S.user.full_name.split(' ')[0], html: `
    <div class="hero"><b style="font-size:18px">Rent a car in Catarman</b><span style="opacity:.8;font-size:13px">Self-drive or with a driver. Pay by GCash, bank or cash.</span>${heroCar()}</div>
    <div class="card col"><div class="two"><label class="f">Start date<input type="date" id="start" min="${todayISO()}" value="${S.range.start}"></label><label class="f">End date<input type="date" id="end" min="${todayISO()}" value="${S.range.end}"></label></div>
    <div class="seg"><label><input type="radio" name="rt" value="self_drive" ${S.range.type === 'self_drive' ? 'checked' : ''}>Self-drive</label><label><input type="radio" name="rt" value="with_driver" ${S.range.type === 'with_driver' ? 'checked' : ''}>With driver</label></div>
@@ -385,3 +385,52 @@ document.addEventListener('submit', async e => {
 });
 
 render();
+
+/* ADDED ONLY: forgot / reset submit handler */
+document.addEventListener('submit', async (e) => {
+  const form = e.target.closest('form[data-form]');
+  if (!form) return;
+  const kind = form.dataset.form;
+  if (kind !== 'forgot' && kind !== 'reset') return;
+
+  e.preventDefault();
+  const err = form.parentElement.querySelector('#err') || document.querySelector('#err');
+  const emailInput = form.querySelector('#email');
+  const pwInput = form.querySelector('#password');
+  const confirmInput = form.querySelector('#confirm');
+
+  try {
+    if (kind === 'forgot') {
+      const email = emailInput.value.trim();
+      const r = await fetch('/api/forgot-password', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({email})
+      });
+      if (!r.ok) throw new Error('Resource not found - ' + r.status);
+      if (err) err.textContent = 'If this email is registered, a reset link was sent.';
+      return;
+    }
+
+    if (kind === 'reset') {
+      const token = form.dataset.token;
+      const password = pwInput.value;
+      const confirm = confirmInput.value;
+      if (password !== confirm) {
+        if (err) err.textContent = 'Passwords do not match.';
+        return;
+      }
+      const r = await fetch('/api/reset-password', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({token, password})
+      });
+      if (!r.ok) throw new Error('Resource not found - ' + r.status);
+      if (err) err.textContent = 'Password reset! Back to Log in.';
+      setTimeout(() => { location.hash = '#/login'; }, 1200);
+    }
+  } catch (ex) {
+    if (err) err.textContent = ex.message;
+    console.error(ex);
+  }
+});
