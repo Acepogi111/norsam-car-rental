@@ -8,6 +8,7 @@ import uuid
 
 from flask import Flask, g, jsonify, request, send_file, send_from_directory
 
+from .late_alerts import send_late_email
 from . import db as dbm
 from .cache import Cache
 from .config import BASE_DIR, Config
@@ -33,7 +34,6 @@ SELECT b.*, c.name AS car_name, c.type AS car_type, u.full_name AS customer_name
 FROM bookings b JOIN cars c ON c.id=b.car_id JOIN users u ON u.id=b.user_id LEFT JOIN users d ON d.id=b.driver_id
 """
 
-
 def create_app(overrides=None):
     app = Flask(__name__, static_folder=None)
     cfg = {k: getattr(Config, k) for k in dir(Config) if k.isupper()}
@@ -53,7 +53,6 @@ def create_app(overrides=None):
     register_routes(app)
     return app
 
-
 # ---------------- helpers ----------------
 def body():
     data = request.get_json(silent=True)
@@ -61,19 +60,16 @@ def body():
         raise ApiError(400, "BAD_JSON", "Request body must be a JSON object.")
     return data
 
-
 def need(data, *fields):
     missing = [f for f in fields if data.get(f) in (None, "")]
     if missing:
         raise ApiError(400, "VALIDATION", "Please fill in: " + ", ".join(m.replace("_", " ") for m in missing))
-
 
 def parse_date(s, label):
     try:
         return dt.date.fromisoformat(s)
     except (TypeError, ValueError):
         raise ApiError(400, "VALIDATION", f"{label} must be a valid date (YYYY-MM-DD).")
-
 
 def save_image(app, data_url, prefix):
     """Validate an uploaded photo. MySQL mode keeps it IN the database (cloud disks such as Render's are ephemeral);
@@ -94,21 +90,18 @@ def save_image(app, data_url, prefix):
         f.write(raw)
     return name
 
-
 def user_dto(u):
     return {"id": u["id"], "full_name": u["full_name"], "email": u["email"], "phone": u["phone"], "role": u["role"]}
-
 
 def get_booking(db, bid, for_update=False):
     row = db.execute(BOOKING_SQL + " WHERE b.id=?", (bid,)).fetchone()
     if not row:
         raise ApiError(404, "NOT_FOUND", "Booking not found.")
     if g.role == "customer" and row["user_id"] != g.uid:
-        raise ApiError(404, "NOT_FOUND", "Booking not found.")  # do not reveal other users' ids
+        raise ApiError(404, "NOT_FOUND", "Booking not found.")
     if g.role == "driver" and row["driver_id"] != g.uid:
         raise ApiError(404, "NOT_FOUND", "Booking not found.")
     return row
-
 
 def overlap(db, car_id, start, end, ignore=None):
     q = f"SELECT 1 FROM bookings WHERE car_id=? AND status IN {ACTIVE_STATES} AND start_date<=? AND end_date>=?"
@@ -117,7 +110,6 @@ def overlap(db, car_id, start, end, ignore=None):
         q += " AND id<>?"
         args.append(ignore)
     return db.execute(q, args).fetchone() is not None
-
 
 # ---------------- errors ----------------
 def register_errors(app):
@@ -139,7 +131,6 @@ def register_errors(app):
     def boom(e):
         log.exception("Unhandled error on %s %s", request.method, request.path)
         return jsonify({"error": {"code": "SERVER_ERROR", "message": "Something went wrong. Please try again."}}), 500
-
 
 # ---------------- routes ----------------
 def register_routes(app):
@@ -268,7 +259,7 @@ def register_routes(app):
         try:
             cid = db.execute("INSERT INTO cars(name,plate_no,type,seats,rate_self_drive,rate_with_driver) VALUES (?,?,?,?,?,?)",
                              (d["name"], d["plate_no"], d["type"], int(d["seats"]), int(d["rate_self_drive"]), int(d["rate_with_driver"]))).lastrowid
-        except Exception as e:  # unique / check constraint
+        except Exception as e:
             raise ApiError(400, "VALIDATION", "Could not save car (duplicate plate or invalid type).") from e
         dbm.audit(db, g.uid, "create", "car", cid)
         invalidate()
@@ -313,7 +304,7 @@ def register_routes(app):
             raise ApiError(409, "CAR_UNAVAILABLE", "This car is under maintenance.")
         id_path = save_image(app, d.get("id_data"), "id")
         row = booking_request_to_row(d, car, g.uid, (e - s).days + 1, id_path, cfg["DEPOSIT"])
-        db.execute("BEGIN IMMEDIATE")  # lock so two users cannot take the same dates
+        db.execute("BEGIN IMMEDIATE")
         try:
             dbm.lock_car(db, car["id"])
             if overlap(db, car["id"], d["start_date"], d["end_date"]):
@@ -463,7 +454,7 @@ def register_routes(app):
         path = b["id_doc_path"] if kind == "id" else b["receipt_path"] if kind == "receipt" else None
         if not path:
             raise ApiError(404, "NOT_FOUND", "No file uploaded.")
-        if path.startswith("data:image/"):  # photo stored in the database
+        if path.startswith("data:" + "image"):
             head, b64 = path.split(",", 1)
             return send_file(io.BytesIO(base64.b64decode(b64)), mimetype=head[5:].split(";")[0])
         full = os.path.join(cfg["UPLOAD_DIR"], os.path.basename(path))
@@ -509,7 +500,7 @@ def register_routes(app):
             p = fresh.get(r["car_id"])
             if p:
                 db.execute("INSERT INTO gps_positions(car_id,latitude,longitude,speed) VALUES (?,?,?,?)", (r["car_id"], p["latitude"], p["longitude"], p["speed"]))
-            else:  # tracker offline -> last known location
+            else:
                 last = db.execute("SELECT * FROM gps_positions WHERE car_id=? ORDER BY id DESC LIMIT 1", (r["car_id"],)).fetchone()
                 p = dict(last) if last else None
             state = "offline" if not p else "late" if today > r["end_date"] else (
@@ -521,6 +512,13 @@ def register_routes(app):
                 cust = db.execute("SELECT * FROM users WHERE id=?", (r["user_id"],)).fetchone()
                 for rec in [cust, *admins(db)]:
                     notify(db, app.broker, ev, dto, rec)
+                if state == "late" and cust and cust["email"]:
+                    send_late_email(
+                        cust["email"],
+                        cust["full_name"],
+                        r["car_name"],
+                        r["end_date"]
+                    )
             out.append({"booking_id": r["id"], "car_id": r["car_id"], "car_name": r["car_name"], "customer_name": r["customer_name"],
                         "end_date": r["end_date"], "state": state,
                         "latitude": p and p["latitude"], "longitude": p and p["longitude"], "speed": p and p["speed"]})
@@ -578,11 +576,9 @@ def register_routes(app):
         resp.headers["Cache-Control"] = "no-store" if request.path.startswith("/api") else "no-cache"
         return resp
 
-
 def main():
     app = create_app()
     app.run(host="0.0.0.0", port=int(os.getenv("PORT", "5000")), debug=False, threaded=True)
-
 
 if __name__ == "__main__":
     main()
