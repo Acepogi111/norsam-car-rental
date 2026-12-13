@@ -106,7 +106,6 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 );
 """
 
-
 import datetime
 import decimal
 import re
@@ -227,14 +226,12 @@ SCHEMA_MYSQL = [
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 /*T![auto_id_cache] AUTO_ID_CACHE=1 */""",
 ]
 
-
 def translate_sql(sql: str) -> str:
     """SQLite-style SQL used in the app -> MySQL."""
     sql = sql.replace("?", "%s")
     sql = sql.replace("datetime('now')", "NOW()")
     sql = sql.replace("date('now','-6 days')", "DATE_SUB(CURDATE(), INTERVAL 6 DAY)")
     return re.sub(r"\bdate\((\w+)\)", r"DATE(\1)", sql)
-
 
 class Row(dict):
     """MySQL row: works like sqlite3.Row (row['col'] and row[0]) and gives JSON-friendly values."""
@@ -255,11 +252,9 @@ class Row(dict):
             return list(self.values())[k]
         return super().__getitem__(k)
 
-
 def _ssl_kwargs(cfg):
     """Cloud MySQL (TiDB Cloud, etc.) requires TLS: set MYSQL_SSL=1."""
     return {"ssl": ssl.create_default_context()} if str(cfg.get("MYSQL_SSL", "")).lower() in ("1", "true", "yes") else {}
-
 
 class MySQLConn:
     """Small wrapper so the rest of the app can keep using conn.execute(sql, params)."""
@@ -289,12 +284,10 @@ class MySQLConn:
     def close(self):
         self.c.close()
 
-
 def lock_car(db, car_id):
     """Serialize concurrent bookings of the same car (MySQL row lock; SQLite already locked by BEGIN IMMEDIATE)."""
     if isinstance(db, MySQLConn):
         db.execute("SELECT id FROM cars WHERE id=? FOR UPDATE", (car_id,))
-
 
 def _ensure_mysql_database(cfg):
     import pymysql
@@ -311,8 +304,9 @@ def _ensure_mysql_database(cfg):
         pass
     c.close()
 
-
 def connect(cfg):
+    if isinstance(cfg, str):
+        cfg = {"DB_PATH": cfg}
     if cfg.get("DB_ENGINE") == "mysql":
         return MySQLConn(cfg)
     path = cfg["DB_PATH"]
@@ -324,23 +318,19 @@ def connect(cfg):
     conn.execute("PRAGMA journal_mode=WAL")
     return conn
 
-
 def get_db():
     if "db" not in g:
         g.db = connect(current_app.config)
     return g.db
-
 
 def close_db(_exc=None):
     db = g.pop("db", None)
     if db is not None:
         db.close()
 
-
 def audit(db, user_id, action, entity, entity_id=None, detail=""):
     db.execute("INSERT INTO audit_logs(user_id,action,entity,entity_id,detail) VALUES (?,?,?,?,?)",
                (user_id, action, entity, entity_id, detail))
-
 
 def init_db(cfg, hash_fn):
     """Create tables and (first run only) load demo data."""
@@ -356,7 +346,6 @@ def init_db(cfg, hash_fn):
         _seed(conn, cfg, hash_fn)
     conn.close()
 
-
 def _seed(c, cfg, hash_fn):
     """Demo data. Uses the ids the database returns, and is all-or-nothing."""
     today = dt.date.today()
@@ -370,9 +359,9 @@ def _seed(c, cfg, hash_fn):
                                     ("ben", "Ben Reyes", "ben@norsam.ph", "09201234567", "Demo@123", "customer")]:
             uid[key] = c.execute("INSERT INTO users(full_name,email,phone,password_hash,role) VALUES (?,?,?,?,?)",
                                  (n, e, p, hash_fn(pw), r)).lastrowid
-        cars = [("Toyota Hiace", "NAB 1234", "Van", 12, 4500, 5500), ("Toyota Avanza", "NCD 5678", "MPV", 7, 2800, 3500),
-                ("Honda City", "NEF 9012", "Sedan", 5, 2000, 2800), ("Toyota Innova", "NGH 3456", "MPV", 8, 3200, 4000),
-                ("Toyota Vios", "NJK 7890", "Sedan", 5, 1800, 2500)]
+        cars = [("【entity-Toyota¦canonical_name=Toyota】 Hiace", "NAB 1234", "Van", 12, 4500, 5500), ("【entity-Toyota¦canonical_name=Toyota】 Avanza", "NCD 5678", "MPV", 7, 2800, 3500),
+                ("Honda City", "NEF 9012", "Sedan", 5, 2000, 2800), ("【entity-Toyota¦canonical_name=Toyota】 Innova", "NGH 3456", "MPV", 8, 3200, 4000),
+                ("【entity-Toyota¦canonical_name=Toyota】 Vios", "NJK 7890", "Sedan", 5, 1800, 2500)]
         cid = []  # cid[0] = Hiace, [1] = Avanza, [2] = City, [3] = Innova, [4] = Vios
         for n, pl, t, s, a, b in cars:
             cid.append(c.execute("INSERT INTO cars(name,plate_no,type,seats,rate_self_drive,rate_with_driver) VALUES (?,?,?,?,?,?)",
