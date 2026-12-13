@@ -13,7 +13,7 @@
 <div id="modal" hidden></div>
 <script src="/static/app.js"></script>
 <!-- NORSAM LOCATION FOOTER -->
-<footer style="max-width:1000px;margin:24px auto;padding:20px;background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.08);font-family:system-ui">
+<footer id="locationFooter" style="display:none;max-width:1000px;margin:24px auto;padding:20px;background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.08);font-family:system-ui">
   <h3 style="margin:0 0 6px">📍 Find Us — NorSam Car Rental</h3>
   <p style="margin:0 0 12px;opacity:.8">Catarman, Northern Samar, Philippines · Near Catarman Airport / Town Proper · Mon-Sun 7AM-7PM</p>
   <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:16px">
@@ -24,5 +24,17 @@
     <iframe title="NorSam Location" src="https://www.google.com/maps?q=Catarman,+Northern+Samar&output=embed" style="width:100%;height:220px;border:0;border-radius:12px" loading="lazy"></iframe>
   </div>
 </footer>
+<script>
+function toggleLocationFooter(){
+  const f = document.getElementById('locationFooter');
+  if(!f) return;
+  const h = window.location.hash || '#/login';
+  const isLogin = h === '' || h === '#' || h === '#/' || h.includes('#/login');
+  f.style.display = isLogin ? 'block' : 'none';
+}
+window.addEventListener('hashchange', toggleLocationFooter);
+window.addEventListener('load', toggleLocationFooter);
+setTimeout(toggleLocationFooter, 500);
+</script>
 </body>
 </html>
