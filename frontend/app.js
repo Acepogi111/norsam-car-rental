@@ -105,7 +105,27 @@ function authScreen(mode) {
    <label class="f">Password<span class="pw"><input type="password" id="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required><button type="button" class="eye" data-act="eye" aria-label="Show password" aria-pressed="false">${EYE.show}</button></span>${reg ? '<span>At least 8 characters, letters and numbers.</span>' : ''}</label>
    ${reg ? '<label class="row" style="font-size:12.5px;align-items:flex-start"><input type="checkbox" id="consent" style="margin-top:3px"> <span>I agree that NorSam may collect my name, contact details and ID to process bookings (Data Privacy Act, RA 10173).</span></label>' : ''}
    <div class="err" id="err"></div><button class="btn" type="submit">${reg ? 'Create account' : 'Log in'}</button></form>
+   ${reg ? '' : '<button class="link" data-act="go" data-to="#/forgot">Forgot Password?</button>'}
    <button class="link" data-act="go" data-to="#/${reg ? 'login' : 'register'}">${reg ? 'I already have an account' : 'New here? Create an account'}</button></div>
+  </div>`;
+}
+
+/* ---------- screens: forgot / reset password (ADDED ONLY) ---------- */
+function forgotScreen() {
+  $('#app').innerHTML = `<div class="center"><div><h1>NorSam Car Rental</h1><p style="opacity:.8;margin:6px 0 0">Catarman, Northern Samar \u00b7 Book a car in minutes</p></div>
+  <div class="card col"><form data-form="forgot" class="col" novalidate>
+   <label class="f">Email<input type="email" id="email" autocomplete="email" inputmode="email" required></label>
+   <div class="err" id="err"></div><button class="btn" type="submit">Send reset link</button></form>
+   <button class="link" data-act="go" data-to="#/login">Back to Log in</button></div>
+  </div>`;
+}
+function resetScreen(token) {
+  $('#app').innerHTML = `<div class="center"><div><h1>NorSam Car Rental</h1><p style="opacity:.8;margin:6px 0 0">Catarman, Northern Samar \u00b7 Book a car in minutes</p></div>
+  <div class="card col"><form data-form="reset" data-token="${esc(token)}" class="col" novalidate>
+   <label class="f">New password<span class="pw"><input type="password" id="password" autocomplete="new-password" required><button type="button" class="eye" data-act="eye" aria-label="Show password" aria-pressed="false">${EYE.show}</button></span><span>At least 8 characters, letters and numbers.</span></label>
+   <label class="f">Confirm new password<span class="pw"><input type="password" id="confirm" autocomplete="new-password" required><button type="button" class="eye" data-act="eye" aria-label="Show password" aria-pressed="false">${EYE.show}</button></span></label>
+   <div class="err" id="err"></div><button class="btn" type="submit">Reset password</button></form>
+   <button class="link" data-act="go" data-to="#/login">Back to Log in</button></div>
   </div>`;
 }
 
@@ -290,6 +310,7 @@ async function reportsScreen() {
 /* ---------- router ---------- */
 const ROUTES = [
   [/^#\/login$/, () => authScreen('login')], [/^#\/register$/, () => authScreen('register')],
+  [/^#\/forgot$/, () => forgotScreen()], [/^#\/reset\/([^\/]+)$/, m => resetScreen(m[1])],
   [/^#\/home$/, () => guard(['customer']) && homeScreen()], [/^#\/cars$/, () => guard(['customer']) && carsScreen()],
   [/^#\/car\/(\d+)$/, m => guard(['customer']) && carScreen(m[1])], [/^#\/book\/(\d+)$/, m => guard(['customer']) && bookScreen(m[1])],
   [/^#\/bookings$/, () => guard(['customer']) && bookingsScreen()], [/^#\/booking\/(\d+)$/, m => guard(['customer']) && bookingScreen(m[1], false)],
@@ -344,6 +365,8 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-act
 const FORMS = {
   async login(f, btn) { const r = await api('/login', { method: 'POST', body: { email: $('#email').value, password: $('#password').value } }); session(r); },
   async register(f) { const r = await api('/register', { method: 'POST', body: { full_name: $('#full_name').value, email: $('#email').value, phone: $('#phone').value, password: $('#password').value, consent: $('#consent').checked } }); session(r); },
+  async forgot(f) { const r = await api('/forgot-password', { method: 'POST', body: { email: $('#email').value } }); toast(r.message || 'If this email is registered, a reset link was sent.'); },
+  async reset(f) { if ($('#password').value !== $('#confirm').value) throw new Error('Passwords do not match.'); const r = await api('/reset-password', { method: 'POST', body: { token: f.dataset.token, password: $('#password').value } }); toast(r.message || 'Password reset. Please log in.'); location.hash = '#/login'; },
   async book(f) {
     if (!S.uploads.id) throw new Error('Please upload your ID and license.');
     const r = await api('/bookings', { method: 'POST', body: { car_id: +f.dataset.car, start_date: $('#start').value, end_date: $('#end').value, rental_type: $('input[name=rt]:checked').value, pickup_place: $('#pickup').value, id_data: S.uploads.id, accept_agreement: $('#agree').checked } });
