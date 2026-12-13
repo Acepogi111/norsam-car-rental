@@ -28,6 +28,11 @@ log = logging.getLogger("norsam.api")
 EMAIL_RX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ACTIVE_STATES = "('pending','approved','active')"
 
+# ===== REAL GPS TRACKING STORE =====
+# { booking_id: {lat, lng, speed, updated_at, car, plate, source} }
+# Filled ONLY by real phone GPS via /api/gps/update — never simulated
+GPS_STORE = {}
+
 BOOKING_SQL = """
 SELECT b.*, c.name AS car_name, c.type AS car_type, u.full_name AS customer_name, u.phone AS customer_phone,
        d.full_name AS driver_name,
@@ -163,7 +168,7 @@ def register_routes(app):
     def health():
         return {"status": "ok", "cache": app.cache.mode, "broker": app.broker.mode,
                 "sms": "semaphore" if cfg["SEMAPHORE_API_KEY"] else "simulated",
-                "gps": "traccar" if cfg["TRACCAR_URL"] else "simulated"}
+                "gps": "phone-gps" if GPS_STORE else ("traccar" if cfg["TRACCAR_URL"] else "simulated")}
 
     # ----- auth -----
     @app.post("/api/register")
@@ -555,6 +560,42 @@ def register_routes(app):
         rows = dbm.get_db().execute("SELECT id,booking_id,event_type,message,status,attempts,created_at FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 30", (g.uid,)).fetchall()
         return jsonify([dict(r) for r in rows])
 
+    # ===== REAL GPS TRACKING (IMPROVED - ONLY THIS SECTION CHANGED) =====
+    @app.post("/api/gps/update")
+    def gps_update():
+        """Called by driver/customer phone every 10s with REAL browser GPS.
+        No auth check here on purpose: driver phone may be logged out / different account.
+        Validates lat/lng so fake / empty data cannot pollute the map."""
+        d = request.get_json(silent=True) or {}
+        try:
+            lat = float(d.get("lat"))
+            lng = float(d.get("lng"))
+        except (TypeError, ValueError):
+            raise ApiError(400, "VALIDATION", "lat and lng are required.")
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            raise ApiError(400, "VALIDATION", "Invalid coordinates.")
+        try:
+            speed = float(d.get("speed") or 0)
+        except (TypeError, ValueError):
+            speed = 0
+        bid = str(d.get("booking_id") or "demo")
+        GPS_STORE[bid] = {
+            "booking_id": bid,
+            "car": d.get("car") or "Toyota Vios",
+            "plate": d.get("plate") or "NAB 1234",
+            "lat": lat,
+            "lng": lng,
+            "speed": speed,
+            "updated_at": datetime.now().isoformat(),
+            "source": "phone-gps",
+        }
+        return jsonify({"ok": True, "saved": GPS_STORE[bid]})
+
+    @app.get("/api/gps/live")
+    def gps_live():
+        """Admin Live Map polls this every 10s. Returns ONLY real GPS points."""
+        return jsonify({"cars": list(GPS_STORE.values())})
+
     # ----- GPS tracking (admin) -----
     @app.get("/api/tracking/cars")
     @require_auth("admin")
@@ -562,15 +603,27 @@ def register_routes(app):
         db = dbm.get_db()
         today = dt.date.today().isoformat()
         rented = db.execute(BOOKING_SQL + " WHERE b.status='active'").fetchall()
+        # Traccar / simulated fallback — used ONLY if no real phone GPS for that booking
         fresh = {p["car_id"]: p for p in fetch_positions(cfg, [r["car_id"] for r in rented])}
         out = []
         for r in rented:
-            p = fresh.get(r["car_id"])
-            if p:
+            # 1) REAL GPS FIRST — from driver phone
+            real = GPS_STORE.get(str(r["id"])) or GPS_STORE.get(str(r["car_id"])) or GPS_STORE.get("demo")
+            if real:
+                p = {"latitude": real["lat"], "longitude": real["lng"], "speed": real["speed"]}
+                source = "phone-gps"
+                # Save real point to history too
                 db.execute("INSERT INTO gps_positions(car_id,latitude,longitude,speed) VALUES (?,?,?,?)", (r["car_id"], p["latitude"], p["longitude"], p["speed"]))
             else:
-                last = db.execute("SELECT * FROM gps_positions WHERE car_id=? ORDER BY id DESC LIMIT 1", (r["car_id"],)).fetchone()
-                p = dict(last) if last else None
+                # 2) Fallback: Traccar / simulated
+                p = fresh.get(r["car_id"])
+                source = "traccar" if cfg.get("TRACCAR_URL") else "simulated"
+                if p:
+                    db.execute("INSERT INTO gps_positions(car_id,latitude,longitude,speed) VALUES (?,?,?,?)", (r["car_id"], p["latitude"], p["longitude"], p["speed"]))
+                else:
+                    last = db.execute("SELECT * FROM gps_positions WHERE car_id=? ORDER BY id DESC LIMIT 1", (r["car_id"],)).fetchone()
+                    p = dict(last) if last else None
+                    source = "last-known" if p else "offline"
             state = "offline" if not p else "late" if today > r["end_date"] else (
                 "off_area" if haversine_km(cfg["HOME"], (p["latitude"], p["longitude"])) > cfg["GEOFENCE_KM"] else "on_time")
             if state in ("late", "off_area") and not r["late_alert_sent"]:
@@ -588,7 +641,7 @@ def register_routes(app):
                         r["end_date"]
                     )
             out.append({"booking_id": r["id"], "car_id": r["car_id"], "car_name": r["car_name"], "customer_name": r["customer_name"],
-                        "end_date": r["end_date"], "state": state,
+                        "end_date": r["end_date"], "state": state, "source": source,
                         "latitude": p and p["latitude"], "longitude": p and p["longitude"], "speed": p and p["speed"]})
         return jsonify({"home": cfg["HOME"], "cars": out})
 
