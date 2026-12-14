@@ -209,7 +209,6 @@ def register_routes(app):
         return {"token": make_token(u), "user": user_dto(u)}
 
     @app.post("/api/forgot-password")
-    @app.post("/api/forgot-password")
     def forgot_password():
         d = body()
         need(d, "email")
@@ -223,6 +222,25 @@ def register_routes(app):
             expires = (datetime.now() + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
             # Table already exists in TiDB + local MySQL - do NOT create it here
             # Old code used SQLite AUTOINCREMENT syntax which crashes MySQL/TiDB
+            # Render uses SQLite with fresh DB, TiDB/MySQL already has the table.
+            # Try SQLite syntax first, fall back to MySQL syntax. If table exists, both are no-ops.
+            try:
+                db.execute("""CREATE TABLE IF NOT EXISTS password_resets (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    email TEXT NOT NULL,
+                    token TEXT NOT NULL,
+                    expires_at TEXT NOT NULL
+                )""")
+            except Exception:
+                try:
+                    db.execute("""CREATE TABLE IF NOT EXISTS password_resets (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        email VARCHAR(255) NOT NULL,
+                        token VARCHAR(255) NOT NULL,
+                        expires_at DATETIME NOT NULL
+                    )""")
+                except Exception:
+                    pass
             db.execute(
                 "INSERT INTO password_resets(email, token, expires_at) VALUES (?,?,?)",
                 (email, token, expires),
