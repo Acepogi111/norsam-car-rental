@@ -1,4 +1,6 @@
+import email
 import secrets
+import socket
 import base64
 import io
 import datetime as dt
@@ -251,7 +253,7 @@ def register_routes(app):
                 (email, token, expires),
             )
             getattr(db, 'commit', lambda: None)()
-            # Send real Gmail - same env you use for late alerts
+            # Send real Gmail - same env you use for late alerts 
             try:
                 # Frontend route is #/reset/<token>, NOT reset.html?token=
                 reset_link = f"{request.host_url.rstrip('/')}/#/reset/{token}"
@@ -259,15 +261,18 @@ def register_routes(app):
                 msg["Subject"] = "NORSAM: Reset Your Password"
                 msg["From"] = os.environ.get("EMAIL_SENDER")
                 msg["To"] = email
-                with smtplib.SMTP("smtp.gmail.com", 587) as s:
-                    s.starttls()
+                gmail_ip = socket.gethostbyname("smtp.gmail.com")
+                with smtplib.SMTP(gmail_ip, 587, timeout=15) as s:
+                    s.ehlo("smtp.gmail.com")
+                    s.starttls(server_hostname="smtp.gmail.com")
+                    s.ehlo("smtp.gmail.com")
                     s.login(os.environ.get("EMAIL_SENDER"), os.environ.get("EMAIL_APP_PASSWORD"))
                     s.send_message(msg)
                 log.info("Password reset email sent to %s", email)
             except Exception as e:
                 log.warning("Reset email failed for %s: %s", email, e)
-        return {"message": "If this email is registered, a reset link was sent."}
-
+            return {"message": "If this email is registered, a reset link was sent."}
+        
     @app.post("/api/reset-password")
     def reset_password():
         d = body()
