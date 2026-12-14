@@ -262,9 +262,10 @@ def register_routes(app):
                 msg["From"] = os.environ.get("EMAIL_SENDER")
                 msg["To"] = email
                 gmail_ip = socket.gethostbyname("smtp.gmail.com")
-                with smtplib.SMTP(gmail_ip, 587, timeout=15) as s:
-                    s.ehlo("smtp.gmail.com")
-                    s.starttls(server_hostname="smtp.gmail.com")
+                # Render blocks/hangs on 587 STARTTLS, use 465 SSL instead
+                import ssl
+                ctx = ssl.create_default_context()
+                with smtplib.SMTP_SSL(gmail_ip, 465, timeout=15, context=ctx) as s:
                     s.ehlo("smtp.gmail.com")
                     s.login(os.environ.get("EMAIL_SENDER"), os.environ.get("EMAIL_APP_PASSWORD"))
                     s.send_message(msg)
