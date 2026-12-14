@@ -224,55 +224,54 @@ def register_routes(app):
         u = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
         # Always say success, even if email doesn't exist
         # So attacker can't guess which emails are registered
-        if u:
-            token = secrets.token_urlsafe(32)
-            expires = (datetime.now() + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
-            # Table already exists in TiDB + local MySQL - do NOT create it here
-            # Old code used SQLite AUTOINCREMENT syntax which crashes MySQL/TiDB
-            # Render uses SQLite with fresh DB, TiDB/MySQL already has the table.
-            # Try SQLite syntax first, fall back to MySQL syntax. If table exists, both are no-ops.
+        token = secrets.token_urlsafe(32)
+        expires = (datetime.now() + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
+        # Table already exists in TiDB + local MySQL - do NOT create it here
+        # Old code used SQLite AUTOINCREMENT syntax which crashes MySQL/TiDB
+        # Render uses SQLite with fresh DB, TiDB/MySQL already has the table.
+        # Try SQLite syntax first, fall back to MySQL syntax. If table exists, both are no-ops.
+        try:
+            db.execute("""CREATE TABLE IF NOT EXISTS password_resets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL,
+                token TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            )""")
+        except Exception:
             try:
                 db.execute("""CREATE TABLE IF NOT EXISTS password_resets (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    email TEXT NOT NULL,
-                    token TEXT NOT NULL,
-                    expires_at TEXT NOT NULL
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    email VARCHAR(255) NOT NULL,
+                    token VARCHAR(255) NOT NULL,
+                    expires_at DATETIME NOT NULL
                 )""")
             except Exception:
-                try:
-                    db.execute("""CREATE TABLE IF NOT EXISTS password_resets (
-                        id INT AUTO_INCREMENT PRIMARY KEY,
-                        email VARCHAR(255) NOT NULL,
-                        token VARCHAR(255) NOT NULL,
-                        expires_at DATETIME NOT NULL
-                    )""")
-                except Exception:
-                    pass
-            db.execute(
-                "INSERT INTO password_resets(email, token, expires_at) VALUES (?,?,?)",
-                (email, token, expires),
-            )
-            getattr(db, 'commit', lambda: None)()
-            # Send real Gmail - same env you use for late alerts 
-            try:
-                # Frontend route is #/reset/<token>, NOT reset.html?token=
-                reset_link = f"{request.host_url.rstrip('/')}/#/reset/{token}"
-                msg = MIMEText(f"Click this link to reset your NORSAM password (valid for 15 minutes):\n\n{reset_link}\n\nIf you didn't request this, ignore this email.")
-                msg["Subject"] = "NORSAM: Reset Your Password"
-                msg["From"] = os.environ.get("EMAIL_SENDER")
-                msg["To"] = email
-                gmail_ip = socket.gethostbyname("smtp.gmail.com")
-                # Render blocks/hangs on 587 STARTTLS, use 465 SSL instead
-                import ssl
-                ctx = ssl.create_default_context()
-                with smtplib.SMTP_SSL(gmail_ip, 465, timeout=15, context=ctx) as s:
-                    s.ehlo("smtp.gmail.com")
-                    s.login(os.environ.get("EMAIL_SENDER"), os.environ.get("EMAIL_APP_PASSWORD"))
-                    s.send_message(msg)
-                log.info("Password reset email sent to %s", email)
-            except Exception as e:
-                log.warning("Reset email failed for %s: %s", email, e)
-        return {"message": "If this email is registered, a reset link was sent."}
+                pass
+        db.execute(
+            "INSERT INTO password_resets(email, token, expires_at) VALUES (?,?,?)",
+            (email, token, expires),
+        )
+        getattr(db, 'commit', lambda: None)()
+        # Send real Gmail - same env you use for late alerts 
+        try:
+            # Frontend route is #/reset/<token>, NOT reset.html?token=
+            reset_link = f"{request.host_url.rstrip('/')}/#/reset/{token}"
+            msg = MIMEText(f"Click this link to reset your NORSAM password (valid for 15 minutes):\n\n{reset_link}\n\nIf you didn't request this, ignore this email.")
+            msg["Subject"] = "NORSAM: Reset Your Password"
+            msg["From"] = os.environ.get("EMAIL_SENDER")
+            msg["To"] = email
+            gmail_ip = socket.gethostbyname("smtp.gmail.com")
+            # Render blocks/hangs on 587 STARTTLS, use 465 SSL instead
+            import ssl
+            ctx = ssl.create_default_context()
+            with smtplib.SMTP_SSL(gmail_ip, 465, timeout=15, context=ctx) as s:
+                s.ehlo("smtp.gmail.com")
+                s.login(os.environ.get("EMAIL_SENDER"), os.environ.get("EMAIL_APP_PASSWORD"))
+                s.send_message(msg)
+            log.info("Password reset email sent to %s", email)
+        except Exception as e:
+            log.warning("Reset email failed for %s: %s", email, e)
+    return {"message": "If this email is registered, a reset link was sent."}
         
     @app.post("/api/reset-password")
     def reset_password():
