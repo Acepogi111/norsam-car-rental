@@ -726,33 +726,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-@app.post("/api/reset-by-email")
-def reset_by_email():
-    from werkzeug.security import generate_password_hash
-    data = request.get_json(force=True, silent=True) or {}
-    email = (data.get("email") or "").strip().lower()
-    new_pw = data.get("new_password") or data.get("password") or ""
-    if not email or not new_pw:
-        return {"error": "Email and new password required"}, 400
-    if len(new_pw) < 6:
-        return {"error": "Password must be at least 6 characters"}, 400
-    db = get_db()
-    u = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-    if not u:
-        # Same generic message, so attacker can't test which emails exist
-        return {"message": "If this email is registered, password was changed."}
-    # u can be dict or tuple - handle both
-    try:
-        uid = u["id"]
-    except Exception:
-        uid = u[0]
-    db.execute(
-        "UPDATE users SET password=? WHERE id=?",
-        (generate_password_hash(new_pw), uid),
-    )
-    # Safe commit - works on SQLite, does nothing on MySQLConn
-    getattr(db, 'commit', lambda: None)()
-    return {"message": "Password changed. You can now log in."}
-
-
