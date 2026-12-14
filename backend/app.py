@@ -271,7 +271,7 @@ def register_routes(app):
                 log.info("Password reset email sent to %s", email)
             except Exception as e:
                 log.warning("Reset email failed for %s: %s", email, e)
-            return {"message": "If this email is registered, a reset link was sent."}
+        return {"message": "If this email is registered, a reset link was sent."}
         
     @app.post("/api/reset-password")
     def reset_password():
