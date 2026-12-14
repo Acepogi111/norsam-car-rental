@@ -105,7 +105,6 @@ function authScreen(mode) {
    <label class="f">Password<span class="pw"><input type="password" id="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required><button type="button" class="eye" data-act="eye" aria-label="Show password" aria-pressed="false">${EYE.show}</button></span>${reg ? '<span>At least 8 characters, letters and numbers.</span>' : ''}</label>
    ${reg ? '<label class="row" style="font-size:12.5px;align-items:flex-start"><input type="checkbox" id="consent" style="margin-top:3px"> <span>I agree that NorSam may collect my name, contact details and ID to process bookings (Data Privacy Act, RA 10173).</span></label>' : ''}
    <div class="err" id="err"></div><button class="btn" type="submit">${reg ? 'Create account' : 'Log in'}</button></form>
-   ${reg ? '' : '<button class="link" data-act="go" data-to="#/forgot">Forgot Password?</button>'}
    <button class="link" data-act="go" data-to="#/${reg ? 'login' : 'register'}">${reg ? 'I already have an account' : 'New here? Create an account'}</button></div>
   </div>`;
 }
