@@ -245,7 +245,7 @@ def register_routes(app):
                 "INSERT INTO password_resets(email, token, expires_at) VALUES (?,?,?)",
                 (email, token, expires),
             )
-            db.commit()
+            getattr(db, 'commit', lambda: None)()
             # Send real Gmail - same env you use for late alerts
             try:
                 # Frontend route is #/reset/<token>, NOT reset.html?token=
@@ -286,7 +286,7 @@ def register_routes(app):
             (hash_password(d["password"]), row["email"]),
         )
         db.execute("UPDATE password_resets SET used=1 WHERE token=?", (d["token"],))
-        db.commit()
+        getattr(db, 'commit', lambda: None)()
         return {"message": "Password reset successful. You can now login."}
 
     @app.get("/api/me")
